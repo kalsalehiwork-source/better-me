@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Better Me//Weekly Weigh-in//AR
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:better-me-weekly-weigh-in@kalsalehiwork-source.github.io
+DTSTAMP:20261204T060000Z
+DTSTART:20261211T070000
+DURATION:PT15M
+RRULE:FREQ=WEEKLY;BYDAY=FR
+SUMMARY:Better Me — قياس الوزن الأسبوعي
+DESCRIPTION:اليوم الجمعة: قِس وزنك صباحًا وسجّله في تطبيق Better Me.
+URL:https://kalsalehiwork-source.github.io/better-me/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:قِس وزنك وسجّله في Better Me
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
