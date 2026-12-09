@@ -136,3 +136,27 @@ html[data-theme=dark] .chart-svg .dot{stroke:var(--accent)}
 .day-date small{font-size:11px}
 .day-chips{display:flex;flex-wrap:wrap;gap:5px}
 .day-go{width:8px;height:8px;border-left:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+
+/* V3.4 — motion, feedback & empty states */
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dlgIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+main>section:not([hidden]){animation:pageIn .24s ease-out}
+dialog[open]{animation:dlgIn .2s ease-out}
+dialog[open]::backdrop{animation:fadeIn .2s ease-out}
+#viewer[open]{animation:fadeIn .18s ease-out}
+.track:not(.collapsed) .track-body{animation:fadeIn .2s ease-out}
+button,.day-card,.cal-link{transition:transform .12s ease,background-color .2s,box-shadow .2s;-webkit-tap-highlight-color:transparent}
+button:active:not(:disabled),.cal-link:active{transform:scale(.97)}
+nav button:active{transform:none}
+nav button span{transition:background-color .2s}
+.habit-tile{transition:background-color .2s,border-color .2s,transform .12s}
+#notice:not(:empty){animation:fadeIn .2s ease-out}
+.empty-state{display:grid;justify-items:center;gap:6px;text-align:center;background:var(--card);border:1px dashed var(--line);border-radius:20px;padding:28px 20px;margin:14px 0}
+.empty-state>span{font-size:42px;line-height:1.1}
+.empty-state strong{font-size:17px}
+.empty-state small{max-width:260px;line-height:1.6}
+.empty-state button{margin-top:8px;width:auto;padding:11px 26px}
+#stats.is-empty>:not(.page-head){display:none}
+#stats.is-empty .seg{display:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
