@@ -1,4 +1,4 @@
-// Better Me — Daily page: habits, choices, sport, weight card and section cards
+// Better Me — Daily page: private goal, choices and section cards
 function choice(el, options, value, cb) {
   el.replaceChildren();
   for (const [v, t] of options) {
@@ -14,24 +14,20 @@ function choice(el, options, value, cb) {
 function drawChoices() {
   let el = $("habits");
   el.replaceChildren();
-  activeHabits.forEach((i) => {
-    let v = draft.habits[i],
-      b = element("button", "");
-    b.type = "button";
-    b.className = "habit-tile " + (v === true ? "good" : v === false ? "bad" : "unset");
-    b.append(element("span", names[i]), element("strong", v === true ? "✓" : v === false ? "✕" : "—"));
-    b.setAttribute(
-      "aria-label",
-      names[i] + ": " + (v === true ? "ملتزم" : v === false ? "غير ملتزم" : "غير مسجل"),
-    );
-    b.onclick = () => {
-      draft.habits[i] = v === null ? true : v === true ? false : null;
-      drawChoices();
-      autoSave();
-    };
-    el.append(b);
-  });
-  $("habitCount").textContent = activeHabits.filter((i) => draft.habits[i] === true).length + " / 6";
+  let v = privVal(draft),
+    t = element("button", "");
+  t.type = "button";
+  t.className = "habit-tile private-tile " + (v === true ? "good" : v === false ? "bad" : "unset");
+  t.append(element("span", "التزام اليوم"), element("strong", v === true ? "✓" : v === false ? "✕" : "—"));
+  t.setAttribute("aria-label", "التزام اليوم: " + (v === true ? "ملتزم" : v === false ? "لم ألتزم" : "غير مسجل"));
+  t.onclick = () => {
+    let n = v === null ? true : v === true ? false : null;
+    draft.habits[4] = n;
+    draft.habits[5] = n;
+    drawChoices();
+    autoSave();
+  };
+  el.append(t);
   $("mood").classList.add("emoji");
   choice(
     $("mood"),
@@ -212,10 +208,7 @@ function drawSport() {
 }
 function loadDay() {
   draft = { ...blank(), ...structuredClone(db.records[$("day").value] || {}) };
-  for (const k of ["weight", "fast", "notes", "belly", "stool"]) $(k).value = draft[k] ?? "";
-  sportKey =
-    draft.walk === 0 && draft.run === 0 ? "none" : draft.walk === null && draft.run !== null ? "run" : "walk";
-  drawSport();
+  for (const k of ["fast", "notes", "belly", "stool"]) $(k).value = draft[k] ?? "";
   drawChoices();
   hero();
   $("dateCaption").textContent = new Intl.DateTimeFormat("ar-OM-u-nu-latn", {
@@ -229,7 +222,7 @@ function loadDay() {
   updateProgress(true);
 }
 function capture() {
-  for (const k of ["weight", "fast"]) {
+  for (const k of ["fast"]) {
     if (!$(k).checkValidity()) return false;
     draft[k] = $(k).value === "" ? null : Number($(k).value);
   }
@@ -257,43 +250,6 @@ async function autoSave() {
 function records() {
   return Object.entries(db.records).sort(([a], [b]) => a.localeCompare(b));
 }
-function hero() {
-  let ws = records().filter(([, r]) => r.weight !== null),
-    first = ws[0]?.[1].weight,
-    last = ws.at(-1)?.[1].weight,
-    target = db.settings.target;
-  const fmt = (n) => n.toFixed(1).replace(/\.0$/, "");
-  $("latest").textContent = last == null ? "—" : last.toFixed(1);
-  $("goalText").textContent = fmt(target);
-  $("remainingWeight").textContent = last == null ? "—" : fmt(Math.max(0, last - target));
-  $("weightDate").textContent = last == null ? "لم يُسجل وزن بعد" : "آخر قياس: " + ws.at(-1)[0];
-  const sel = new Date($("day").value + "T12:00:00"),
-    isFri = sel.getDay() === 5,
-    showW = isFri || draft.weight != null;
-  $("weightEntry").hidden = !showW;
-  $("weighNext").hidden = showW;
-  if (!showW) {
-    let n = new Date(sel);
-    n.setDate(n.getDate() + ((5 - n.getDay() + 7) % 7));
-    $("weighNext").textContent =
-      "الوزن يُسجَّل كل جمعة · الجمعة القادمة: " +
-      new Intl.DateTimeFormat("ar-OM-u-nu-latn", { day: "numeric", month: "long" }).format(n);
-  }
-  $("weightEntryLabel").textContent = !isFri
-    ? "وزن مسجل لهذا اليوم (كجم)"
-    : $("day").value === localDay()
-      ? "اليوم الجمعة · سجّل وزنك (كجم)"
-      : "وزن الجمعة المحددة (كجم)";
-  updateProgress();
-  $("progress").value =
-    last == null
-      ? 0
-      : last <= target
-        ? 100
-        : first <= target
-          ? 0
-          : Math.max(0, Math.min(100, ((first - last) / (first - target)) * 100));
-}
 function chooseDay(d) {
   $("day").value = d;
   loadDay();
@@ -307,7 +263,7 @@ $("prevDay").onclick = () => chooseDay(shift($("day").value, -1));
 $("nextDay").onclick = () => {
   if ($("day").value < localDay()) chooseDay(shift($("day").value, 1));
 };
-for (const k of ["weight", "fast", "notes", "belly", "stool"]) $(k).onchange = autoSave;
+for (const k of ["fast", "notes", "belly", "stool"]) $(k).onchange = autoSave;
 document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => show(b.dataset.page)));
 $("closeSaved").onclick = () => $("savedDialog").close();
 $("dailyForm").onsubmit = async (e) => {
@@ -334,16 +290,7 @@ function updateProgress(collapse) {
     ).length,
     secs = [
       ["الصيام", draft.fast != null, null, null],
-      ["الوزن", draft.weight != null, "secWeight", "stWeight", !fri],
-      [
-        "العادات",
-        hb === activeHabits.length,
-        "secHabits",
-        "stHabits",
-        false,
-        hb ? hb + "/" + activeHabits.length : "",
-      ],
-      ["الرياضة", draft.walk != null || draft.run != null, "secSport", "stSport"],
+      ["الهدف الخاص", privVal(draft) !== null, "secHabits", "stHabits"],
       ["البطن والحالة", bd === 5, "secBody", "stBody", false, bd ? bd + "/5" : ""],
     ],
     counted = secs.filter((s) => !s[4]),
@@ -353,8 +300,8 @@ function updateProgress(collapse) {
   for (const [, ok, sec, st, skip, part] of secs) {
     if (!sec) continue;
     let el = $(st);
-    el.textContent = skip ? (draft.weight != null ? "✓" : "الجمعة") : ok ? "✓" : part || "";
-    el.className = "track-status" + (ok ? " done" : skip ? " info" : "");
+    el.textContent = sec === "secHabits" ? (privVal(draft) === true ? "✓" : privVal(draft) === false ? "✕" : "") : ok ? "✓" : part || "";
+    el.className = "track-status" + (sec === "secHabits" && privVal(draft) === false ? " miss" : ok ? " done" : "");
     if (collapse === true) setCollapsed(sec, ok && !skip);
   }
 }

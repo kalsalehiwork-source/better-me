@@ -11,7 +11,9 @@ const $ = (id) => document.getElementById(id),
     "مشروبات غازية",
     "دجاج",
   ],
-  activeHabits = [0, 7, 3, 6, 5, 4],
+  activeHabits = [4, 5],
+  privVal = (r) =>
+    r.habits[4] === false || r.habits[5] === false ? false : r.habits[4] === true || r.habits[5] === true ? true : null,
   KEY = "better-me-data-v1";
 const defaults = () => ({
   records: {},

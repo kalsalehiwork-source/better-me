@@ -160,3 +160,30 @@ nav button span{transition:background-color .2s}
 #stats.is-empty>:not(.page-head){display:none}
 #stats.is-empty .seg{display:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* V3.5 — weight page & private goal */
+.weight-panel{display:grid;gap:10px}
+.weight-panel #weightDate{font-size:12px;color:var(--muted)}
+.weight-panel .weight-metrics{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.weight-panel .weight-metrics>div+div{border-inline-start:1px solid var(--line)}
+.weight-panel .weight-metrics small,.weight-panel .weight-metrics span{color:var(--muted);font-size:12px}
+.weight-panel .weight-metrics strong{font-size:26px;font-weight:800;color:var(--text)}
+.weight-panel .weight-metrics>div:nth-child(2) strong{color:var(--gold)}
+.weight-panel progress{width:100%;height:8px;border:0;border-radius:8px;overflow:hidden;background:var(--line)}
+.weight-panel progress::-webkit-progress-bar{background:var(--line)}
+.weight-panel progress::-webkit-progress-value{background:var(--gold)}
+.weight-panel progress::-moz-progress-bar{background:var(--gold)}
+.weight-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;border-top:1px solid var(--line);padding-top:12px}
+.weight-form label{display:grid;gap:4px;font-size:13px;font-weight:650;margin:0}
+.weight-form select,.weight-form input{width:100%;min-height:44px;font-size:15px}
+.weight-form button{grid-column:1/-1;margin:2px 0 0}
+.weight-panel .weigh-next{background:var(--soft);color:var(--text);border:0;margin:0}
+.chart-svg .pt-label{fill:var(--text);font-size:10.5px;font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;font-variant-numeric:tabular-nums}
+.chart-svg .pt-label.last{fill:var(--gold);font-size:12px}
+.chart-svg .dot.last{fill:var(--gold);stroke:var(--card)}
+.w-change{display:block;text-align:center;margin-top:6px;font-weight:650}
+.chart-card .seg{margin:6px 0 4px}
+.private-tile{width:100%;min-height:64px;display:flex!important;flex-direction:row!important;justify-content:space-between;align-items:center;padding:0 18px!important;font-size:16px}
+.private-tile strong{font-size:22px}
+#habits:has(.private-tile){display:block}
+.track-status.miss{background:#f8e3e3;color:#ae363a}

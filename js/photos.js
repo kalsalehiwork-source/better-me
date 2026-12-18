@@ -291,10 +291,9 @@ async function fridayCheck(fromInit) {
 $("weighLater").onclick = () => $("weighDialog").close();
 $("taskWeight").onclick = () => {
   $("weighDialog").close();
-  $("day").value = localDay();
-  loadDay();
-  show("daily");
-  $("weight").scrollIntoView({ block: "center" });
-  $("weight").focus();
+  show("stats");
+  fillWeightForm(localDay());
+  $("wWeight").scrollIntoView({ block: "center" });
+  $("wWeight").focus();
 };
 $("taskPhoto").onclick = () => $("photoInput").click();

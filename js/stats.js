@@ -83,61 +83,59 @@ function barChart(el, days, vals, { max, goal, cls, unit, fmt }) {
 }
 function weightChart(el, pts, target) {
   el.replaceChildren();
-  if (pts.length < 2) {
-    el.append(element("p", "سجّل وزنك في جمعتين على الأقل لعرض الرسم."));
+  if (!pts.length) {
+    el.append(element("p", "لا يوجد وزن مسجل في هذه الفترة."));
     el.lastChild.className = "muted chart-empty";
     return;
   }
   let ws = pts.map((p) => p[1]),
-    lo = Math.min(...ws, target) - 1,
-    hi = Math.max(...ws) + 1,
-    W = 330,
-    H = 160,
-    L = 30,
-    R = 10,
-    T = 14,
-    B = 134,
+    lo = Math.floor(Math.min(...ws) - 1),
+    hi = Math.ceil(Math.max(...ws) + 1),
+    W = 340, H = 210, L = 30, R = 24, T = 30, B = 176,
     t0 = new Date(pts[0][0] + "T12:00").getTime(),
     t1 = new Date(pts.at(-1)[0] + "T12:00").getTime(),
-    X = (d) => L + ((new Date(d + "T12:00").getTime() - t0) / Math.max(1, t1 - t0)) * (W - L - R),
+    X = (d) => (t1 === t0 ? (L + W - R) / 2 : L + ((new Date(d + "T12:00").getTime() - t0) / (t1 - t0)) * (W - L - R)),
     Y = (w) => B - ((w - lo) / (hi - lo)) * (B - T),
-    svg = svgEl("svg", {
-      viewBox: `0 0 ${W} ${H}`,
-      class: "chart-svg",
-      role: "img",
-      "aria-label": "رسم الوزن",
-    });
-  for (const g of [lo + 1, (lo + hi) / 2, hi - 1]) {
+    svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart-svg", role: "img", "aria-label": "رسم الوزن" });
+  for (const g of [lo, (lo + hi) / 2, hi]) {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(g), y2: Y(g), class: "grid" }));
     let t = svgEl("text", { x: L - 5, y: Y(g) + 4, class: "axis", "text-anchor": "end" });
-    t.textContent = g.toFixed(0);
+    t.textContent = Math.round(g);
     svg.append(t);
   }
-  if (target > lo && target < hi) {
+  if (target >= lo && target <= hi) {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(target), y2: Y(target), class: "goal" }));
-    let t = svgEl("text", { x: W - R, y: Y(target) - 4, class: "axis goal-label", "text-anchor": "end" });
+    let t = svgEl("text", { x: L + 4, y: Y(target) - 5, class: "axis goal-label", "text-anchor": "start" });
     t.textContent = "الهدف " + target;
     svg.append(t);
   }
   let line = pts.map(([d, w]) => X(d) + "," + Y(w)).join(" ");
-  svg.append(
-    svgEl("polygon", { points: `${X(pts[0][0])},${B} ${line} ${X(pts.at(-1)[0])},${B}`, class: "area" }),
-    svgEl("polyline", { points: line, class: "line" }),
-  );
+  if (pts.length > 1)
+    svg.append(
+      svgEl("polygon", { points: `${X(pts[0][0])},${B} ${line} ${X(pts.at(-1)[0])},${B}`, class: "area" }),
+      svgEl("polyline", { points: line, class: "line" }),
+    );
+  let lastX = -99, up = true;
   pts.forEach(([d, w], i) => {
-    let c = svgEl("circle", { cx: X(d), cy: Y(w), r: i === pts.length - 1 ? 4.5 : 3, class: "dot" });
+    let x = X(d), y = Y(w), isLast = i === pts.length - 1;
+    up = x - lastX < 30 ? !up : true;
+    lastX = x;
+    let c = svgEl("circle", { cx: x, cy: y, r: isLast ? 5 : 3.8, class: "dot" + (isLast ? " last" : "") });
     let tt = svgEl("title", {});
     tt.textContent = dm(d) + ": " + w + " كجم";
     c.append(tt);
-    svg.append(c);
-  });
-  for (const d of [pts[0][0], pts.at(-1)[0]]) {
-    let t = svgEl("text", {
-      x: X(d),
-      y: H - 4,
-      class: "axis",
-      "text-anchor": d === pts[0][0] ? "start" : "end",
+    let lb = svgEl("text", {
+      x: Math.min(W - 4, Math.max(L + 4, x)),
+      y: up ? y - 10 : y + 18,
+      class: "pt-label" + (isLast ? " last" : ""),
+      "text-anchor": "middle",
     });
+    lb.textContent = Number(w).toFixed(1);
+    svg.append(c, lb);
+  });
+  let ticks = pts.length <= 6 ? pts.map((p) => p[0]) : [pts[0][0], pts[Math.floor(pts.length / 2)][0], pts.at(-1)[0]];
+  for (const d of ticks) {
+    let t = svgEl("text", { x: X(d), y: H - 6, class: "axis", "text-anchor": "middle" });
     t.textContent = dm(d);
     svg.append(t);
   }
@@ -157,161 +155,105 @@ function kpi(icon, label, val, sub) {
   return a;
 }
 const moodFace = (v) => (v == null ? "—" : ["😞", "🙁", "😐", "🙂", "😄"][Math.round(v) - 1] || "—");
+function lastFridays(n) {
+  let d = new Date(localDay() + "T12:00:00");
+  d.setDate(d.getDate() - ((d.getDay() - 5 + 7) % 7));
+  let out = [];
+  for (let k = 0; k < n; k++) {
+    out.push(localDay(d));
+    d.setDate(d.getDate() - 7);
+  }
+  return out;
+}
+function fillWeightForm(sel) {
+  let fr = lastFridays(8),
+    cur = sel && fr.includes(sel) ? sel : $("wDate").value && fr.includes($("wDate").value) ? $("wDate").value : fr[0];
+  $("wDate").replaceChildren(
+    ...fr.map((d, k) => {
+      let o = element(
+        "option",
+        new Intl.DateTimeFormat("ar-OM-u-nu-latn", { day: "numeric", month: "long" }).format(new Date(d + "T12:00:00")) +
+          (d === localDay() ? " (اليوم)" : "") +
+          (db.records[d]?.weight != null ? " ✓" : ""),
+      );
+      o.value = d;
+      return o;
+    }),
+  );
+  $("wDate").value = cur;
+  $("wWeight").value = db.records[cur]?.weight ?? "";
+}
+function hero() {
+  let ws = records().filter(([, r]) => r.weight !== null),
+    first = ws[0]?.[1].weight,
+    last = ws.at(-1)?.[1].weight,
+    target = db.settings.target;
+  const fmt = (n) => n.toFixed(1).replace(/\.0$/, "");
+  $("latest").textContent = last == null ? "—" : last.toFixed(1);
+  $("goalText").textContent = fmt(target);
+  $("remainingWeight").textContent = last == null ? "—" : fmt(Math.max(0, last - target));
+  $("weightDate").textContent =
+    last == null
+      ? "لم يُسجل وزن بعد"
+      : "آخر قياس: " +
+        new Intl.DateTimeFormat("ar-OM-u-nu-latn", { weekday: "long", day: "numeric", month: "long" }).format(
+          new Date(ws.at(-1)[0] + "T12:00:00"),
+        );
+  $("progress").value =
+    last == null ? 0 : last <= target ? 100 : first <= target ? 0 : Math.max(0, Math.min(100, ((first - last) / (first - target)) * 100));
+  let t = new Date(localDay() + "T12:00:00"),
+    n = new Date(t);
+  n.setDate(n.getDate() + ((5 - n.getDay() + 7) % 7 || (t.getDay() === 5 ? 0 : 7)));
+  $("weighNext").textContent =
+    t.getDay() === 5
+      ? db.records[localDay()]?.weight != null
+        ? "✓ سجّلت وزن اليوم"
+        : "اليوم الجمعة ⚖️ سجّل وزنك"
+      : "الوزن يُسجَّل كل جمعة · الجمعة القادمة: " +
+        new Intl.DateTimeFormat("ar-OM-u-nu-latn", { day: "numeric", month: "long" }).format(n);
+}
+$("wDate").onchange = () => ($("wWeight").value = db.records[$("wDate").value]?.weight ?? "");
+$("weightForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (locked) return;
+  let d = $("wDate").value,
+    raw = $("wWeight").value;
+  if (!$("wWeight").checkValidity()) {
+    notify("أدخل وزنًا بين 20 و400 كجم");
+    return;
+  }
+  let v = raw === "" ? null : Math.round(Number(raw) * 10) / 10,
+    had = !!db.records[d],
+    old = db.records[d]?.weight ?? null;
+  if (!had && v === null) return;
+  if (!had) db.records[d] = blank();
+  db.records[d].weight = v;
+  if (await save(v === null ? "تم حذف وزن هذه الجمعة" : "تم حفظ الوزن")) {
+    if ($("day").value === d && draft && Array.isArray(draft.habits)) draft.weight = v;
+    stats();
+    if ($("weighDialog").open) fridayCheck();
+  } else {
+    if (had) db.records[d].weight = old;
+    else delete db.records[d];
+  }
+};
 function stats() {
   let n = Number($("period").value),
     all = records(),
     today = localDay(),
     start = n ? shift(today, 1 - n) : "0000-00-00",
-    rows = all.filter(([d]) => d >= start && d <= today),
-    vals = (k) => rows.map(([, r]) => r[k]).filter((v) => v !== null && v !== undefined),
-    w = vals("weight"),
-    walk = vals("walk"),
-    run = vals("run"),
-    f = vals("fast"),
-    acid = vals("acid"),
-    goal = db.settings.fastTarget;
-  $("stats").classList.toggle("is-empty", !all.length);
-  $("statsEmpty").hidden = !!all.length;
+    pts = all.filter(([d, r]) => d >= start && d <= today && r.weight != null).map(([d, r]) => [d, r.weight]);
   document.querySelectorAll("#periodSeg button").forEach((b) => {
     b.classList.toggle("on", b.dataset.v === $("period").value);
     b.setAttribute("aria-pressed", String(b.dataset.v === $("period").value));
   });
-  let sportDays = rows.filter(([, r]) => (r.walk || 0) + (r.run || 0) > 0).length,
-    met = f.filter((x) => x >= goal).length,
-    wd = w.length > 1 ? w.at(-1) - w[0] : null;
-  $("metrics").replaceChildren(
-    kpi(
-      "⚖️",
-      "تغير الوزن",
-      wd == null ? "—" : (wd > 0 ? "+" : "") + wd.toFixed(1) + " كجم",
-      w.length ? "آخر وزن " + w.at(-1) + " كجم" : "",
-    ),
-    kpi(
-      "⏱️",
-      "متوسط الصيام",
-      f.length ? avg(f) + " س" : "—",
-      f.length ? "حققت الهدف في " + met + " من " + f.length + " يومًا" : "",
-    ),
-    kpi("🏆", "أطول صيام", f.length ? Math.max(...f).toFixed(1) + " س" : "—"),
-    kpi(
-      "🏃",
-      "أيام الرياضة",
-      String(sportDays),
-      sum(walk) + sum(run) ? "المجموع " + (sum(walk) + sum(run)) + " دقيقة" : "",
-    ),
-    kpi(
-      "🔥",
-      "متوسط الحموضة",
-      acid.length ? avg(acid) + " / 5" : "—",
-      acid.length ? "أيام بدون حموضة: " + acid.filter((x) => x === 0).length : "",
-    ),
-    kpi("📅", "الأيام المسجلة", String(rows.length)),
-  );
-  weightChart(
-    $("chart"),
-    rows.filter(([, r]) => r.weight != null).map(([d, r]) => [d, r.weight]),
-    db.settings.target,
-  );
-  let days = dayList(n, all, today),
-    byDay = Object.fromEntries(all);
-  $("fastLegend").textContent =
-    "الخط المتقطع = هدفك " +
-    goal +
-    " ساعة" +
-    (days.length < (n || 999) ? " · آخر " + days.length + " يومًا" : "");
-  barChart(
-    $("fastChart"),
-    days,
-    days.map((d) => byDay[d]?.fast ?? null),
-    {
-      max: Math.max(24, goal + 2, ...f.map((x) => Math.min(x, 72))),
-      goal,
-      cls: (v) => (v >= goal ? "ok" : ""),
-      unit: " س",
-      fmt: (v) => Math.round(v * 10) / 10,
-    },
-  );
-  barChart(
-    $("acidChart"),
-    days,
-    days.map((d) => byDay[d]?.acid ?? null),
-    { max: 5, cls: (v) => (v === 0 ? "zero" : v >= 4 ? "high" : v >= 2 ? "mid" : "low"), unit: " / 5" },
-  );
-  $("habitStats").replaceChildren();
-  let week = [...Array(7)].map((_, i) => shift(today, i - 6));
-  let head = element("div", "");
-  head.className = "week-head";
-  head.append(element("span", ""));
-  week.forEach((d) =>
-    head.append(
-      element(
-        "span",
-        new Intl.DateTimeFormat("ar-OM-u-nu-latn", { weekday: "narrow" }).format(new Date(d + "T12:00:00")),
-      ),
-    ),
-  );
-  $("habitStats").append(head);
-  [...activeHabits, ...[1, 2].filter((i) => all.some(([, r]) => r.habits[i] !== null))].forEach((i) => {
-    let known = rows.filter(([, r]) => r.habits[i] !== null),
-      ok = known.filter(([, r]) => r.habits[i] === true).length,
-      p = known.length ? Math.round((ok / known.length) * 100) : null;
-    let streak = 0,
-      best = 0,
-      last = null;
-    for (const [d, r] of all.filter(([d]) => d <= today)) {
-      if (r.habits[i] === true) {
-        streak = last && shift(last, 1) === d ? streak + 1 : 1;
-        best = Math.max(best, streak);
-        last = d;
-      } else {
-        streak = 0;
-        last = null;
-      }
-    }
-    if (last !== today && last !== shift(today, -1)) streak = 0;
-    let row = element("div", "");
-    row.className = "habit-row";
-    let nm = element("div", "");
-    nm.className = "habit-name";
-    nm.append(
-      element("strong", names[i]),
-      element("small", (p == null ? "—" : p + "%") + " · سلسلة " + streak + " · الأفضل " + best),
-    );
-    row.append(nm);
-    week.forEach((d) => {
-      let v = byDay[d]?.habits[i],
-        c = element("span", v === true ? "✓" : v === false ? "✕" : "");
-      c.className = "hd " + (v === true ? "good" : v === false ? "bad" : "");
-      c.title = dm(d);
-      row.append(c);
-    });
-    $("habitStats").append(row);
-  });
-  let mood = vals("mood"),
-    en = vals("energy");
-  $("wellbeing").replaceChildren(
-    kpi(
-      moodFace(mood.length ? mood.reduce((a, b) => a + b) / mood.length : null),
-      "متوسط المزاج",
-      mood.length ? avg(mood) + " / 5" : "—",
-    ),
-    kpi("⚡", "متوسط الطاقة", en.length ? avg(en) + " / 5" : "—"),
-  );
-  let cnt = (k, v) => vals(k).filter((x) => x === v).length,
-    chips = [
-      ["هادي", cnt("belly", "calm"), "good"],
-      ["غازات", cnt("belly", "gas"), "bad"],
-      ["براز طبيعي", cnt("stool", "normal"), "good"],
-      ["يحتاج مساعدة", cnt("stool", "help"), "bad"],
-    ];
-  $("digestStats").replaceChildren(
-    ...chips.map(([t, c, k]) => {
-      let s = element("span", "");
-      s.className = "chip " + k;
-      s.append(element("b", String(c)), element("span", t));
-      return s;
-    }),
-  );
+  hero();
+  fillWeightForm();
+  weightChart($("chart"), pts, db.settings.target);
+  let ch = pts.length > 1 ? pts.at(-1)[1] - pts[0][1] : null;
+  $("wChange").textContent =
+    (db.settings.target < Math.min(...pts.map((p) => p[1])) - 1 ? "الهدف " + db.settings.target + " كجم أسفل الرسم · " : "") +
+    (ch == null ? "" : "التغير في الفترة: " + (ch > 0 ? "+" : "") + ch.toFixed(1) + " كجم · " + pts.length + " قياسات");
   renderLog(all);
 }
 function renderLog(all) {
@@ -358,14 +300,9 @@ function renderLog(all) {
     if (r.weight != null) add("⚖️ " + r.weight);
     if (r.fast != null)
       add("⏱️ " + Math.round(r.fast * 10) / 10 + " س", r.fast >= db.settings.fastTarget ? "good" : "");
-    if (r.walk === 0 && r.run === 0) add("🏃 لا شيء");
-    else {
-      if (r.walk) add("🚶 " + r.walk + " د");
-      if (r.run) add("🏃 " + r.run + " د");
-    }
     if (r.acid != null) add("🔥 " + r.acid, r.acid === 0 ? "good" : r.acid >= 3 ? "bad" : "");
-    let hk = activeHabits.filter((i) => r.habits[i] != null).length;
-    if (hk) add("🥗 " + activeHabits.filter((i) => r.habits[i] === true).length + "/" + activeHabits.length);
+    let pv = privVal(r);
+    if (pv !== null) add(pv ? "🎯 ✓" : "🎯 ✕", pv ? "good" : "bad");
     if (r.mood) add(moodFace(r.mood));
     if (!chips.children.length) add("لا بيانات");
     b.append(dateBox, chips);

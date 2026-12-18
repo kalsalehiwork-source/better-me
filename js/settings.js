@@ -27,22 +27,8 @@ function lock() {
   db = defaults();
   draft = {};
   password = null;
-  for (const k of ["weight", "fast", "notes", "belly", "stool", "unlockPassword"]) $(k).value = "";
-  for (const k of [
-    "habits",
-    "sport",
-    "mood",
-    "energy",
-    "acid",
-    "metrics",
-    "chart",
-    "fastChart",
-    "acidChart",
-    "habitStats",
-    "wellbeing",
-    "history",
-    "digestStats",
-  ])
+  for (const k of ["wWeight", "fast", "notes", "belly", "stool", "unlockPassword"]) $(k).value = "";
+  for (const k of ["habits", "mood", "energy", "acid", "chart", "history"])
     $(k).replaceChildren();
   document.querySelector("main").hidden = true;
   document.querySelector("nav").hidden = true;
